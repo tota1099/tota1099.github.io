@@ -1,0 +1,18 @@
+flowchart LR
+  subgraph A["One quantum"]
+    direction TB
+    M["Rails monolith"] --> DB1[("Postgres")]
+  end
+  subgraph B["Still one quantum"]
+    direction TB
+    S1["Service A"] --> DB2[("Shared database")]
+    S2["Service B"] --> DB2
+  end
+  subgraph C["Two quanta"]
+    direction TB
+    CK["Checkout"] --> DBC[("Checkout database")]
+    CK -.->|event| BR{{"Broker"}}
+    BR -.->|event| PG["Payments"]
+    PG --> DBP[("Payments database")]
+  end
+  A ~~~ B ~~~ C

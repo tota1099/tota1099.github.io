@@ -6,6 +6,7 @@ description: "Three concepts that tell a single story: how far a transaction goe
 categories:
   - Architecture
 tags:
+  - architecture-series
   - software-architecture
   - acid
   - base
@@ -14,6 +15,10 @@ tags:
   - messaging
   - ruby-on-rails
 ---
+
+{{< callout type="info" >}}
+This post is part of a series on software architecture patterns, antipatterns, and pitfalls. [See all posts in the series](/en/tags/architecture-series/).
+{{< /callout >}}
 
 In the [previous post](/en/2026/12/11/pattern-antipattern-and-pitfall/) I got the vocabulary straight: pattern, antipattern and pitfall. Before getting into the patterns themselves, three concepts are missing that will show up in almost all of them: **ACID vs. BASE**, **architecture quantum**, and **events vs. messages**.
 
@@ -100,6 +105,8 @@ Examples make it clearer:
 - **Services with their own databases, talking through asynchronous events**, form several quanta: each service is its own quantum.
 - **Two services with their own databases, where one calls the other over synchronous HTTP** on every request, behave like a single quantum during that call. If the payment service goes down, checkout goes down with it.
 
+![Three scenarios: a monolith with one database (one quantum), two services sharing a database (still one quantum), and checkout and payments with their own databases linked by events through a broker (two quanta)](/media/diagramas/quanta-en.svg)
+
 ### Why it matters
 
 Because architecture characteristics (scalability, availability, performance) apply **per quantum**. If checkout has to survive Black Friday and the financial report doesn't, but both live in the same quantum, you scale them together and pay for it. Splitting into separate quanta lets each part have the characteristics it needs.
@@ -139,6 +146,10 @@ end
 
 In a truly distributed system, the event would go to a Kafka or SNS topic, but the relationship between publisher and listeners is the same. Tomorrow, if fraud prevention also wants to know about authorized payments, it subscribes, and the code that publishes the event doesn't change.
 
+![Message: checkout sends ChargePayment to a queue read by the payments service. Event: payments publishes PaymentAuthorized to a topic heard by invoicing, email and fraud prevention](/media/diagramas/eventos-mensagens-en.svg)
+
+On the queue, the message has one definite recipient. On the topic, the event reaches whoever has subscribed.
+
 | | Message | Event |
 |---|---|---|
 | **Means** | "Do this" | "This happened" |
@@ -156,6 +167,24 @@ One technical detail: both travel through the broker the same way, as a packet o
 
 A common mistake is the command disguised as an event: publishing `PaymentNeedsToBeCaptured` to a topic, expecting one specific service to react. If you need a specific party to do something, it's a message; call it by its name.
 
+### Making sure the event goes out: the outbox
+
+One question comes up right away: if the order is saved to the database and the event goes to the broker, what happens if the process crashes between the two steps? You end up with a paid order and no published event, or a published event for something that was rolled back. That's the dual-write problem: the database and the broker don't share a transaction.
+
+The most common solution is the **outbox** pattern. The event is written to a table in the **same database**, inside the **same transaction**, and a separate process publishes that table to the broker afterwards:
+
+```ruby
+ActiveRecord::Base.transaction do
+  order.update!(status: "paid")
+  OutboxEvent.create!(name: "payment.authorized", payload: { order_id: order.id })
+end
+# later, a worker reads the outbox table and publishes each event to the broker
+```
+
+Notice that it brings together both worlds from this post: the local write is ACID (the order and the event are saved together, or neither is), and the propagation is BASE (the event reaches the other services eventually). The price is that the worker may publish the same event twice if it crashes right after sending. That's why consumers must be **idempotent**: processing the same `payment.authorized` twice can't decrement stock twice.
+
+A tip for Rails users: if your job queue lives in the application's own database (GoodJob, or Solid Queue configured on the primary database), enqueuing a job inside the transaction already works as an outbox. With Sidekiq, which uses Redis, that guarantee doesn't exist.
+
 ## Putting it all together
 
 - The **quantum** defines how far an ACID transaction reaches.
@@ -163,7 +192,7 @@ A common mistake is the command disguised as an event: publishing `PaymentNeedsT
 - **Between** quanta, consistency is eventual (BASE).
 - Quanta talk asynchronously through **messages** ("do this") or **events** ("this happened"), and that choice defines how coupled they are.
 
-Almost every pattern in the coming weeks is a variation on these choices: orchestration vs. choreography, compensating updates, event contracts, CQRS, and Event Sourcing.
+Almost every pattern in the coming weeks is a variation on these choices, and the outbox is just the first one: orchestration vs. choreography, compensating updates, event contracts, CQRS, and Event Sourcing.
 
 ## Next post
 

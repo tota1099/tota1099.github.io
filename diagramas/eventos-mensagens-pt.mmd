@@ -1,0 +1,6 @@
+flowchart LR
+  CK["Checkout"] -->|"CobrarPagamento"| Q[["Fila"]] --> PG["Pagamentos"]
+  PG2["Pagamentos"] -->|"PagamentoAutorizado"| T{{"Tópico"}}
+  T --> NF["Nota fiscal"]
+  T --> EM["E-mail"]
+  T --> AF["Antifraude"]

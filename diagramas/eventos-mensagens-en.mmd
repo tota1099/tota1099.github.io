@@ -1,0 +1,6 @@
+flowchart LR
+  CK["Checkout"] -->|"ChargePayment"| Q[["Queue"]] --> PG["Payments"]
+  PG2["Payments"] -->|"PaymentAuthorized"| T{{"Topic"}}
+  T --> NF["Invoicing"]
+  T --> EM["Email"]
+  T --> AF["Fraud prevention"]
