@@ -1,0 +1,11 @@
+flowchart LR
+  subgraph F["Camadas fechadas"]
+    direction TB
+    C1["Controller"] --> S1["Service"] --> R1["Repository"] --> D1[("Banco")]
+  end
+  subgraph A["Camada de serviço aberta"]
+    direction TB
+    C2["Controller"] --> S2["Service"] --> M2["Model"] --> D2[("Banco")]
+    C2 -.->|"leitura simples"| M2
+  end
+  F ~~~ A
