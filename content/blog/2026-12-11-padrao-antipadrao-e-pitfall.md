@@ -6,6 +6,7 @@ description: "Três palavras que todo dev sênior usa e quase ninguém separa di
 categories:
   - Arquitetura
 tags:
+  - serie-arquitetura
   - arquitetura-de-software
   - padrões
   - antipadrões
@@ -13,7 +14,11 @@ tags:
   - ruby-on-rails
 ---
 
-Comecei a ler o *Fundamentos da Arquitetura de Software*, do Mark Richards e do Neal Ford, e decidi estudar em público. Este é o primeiro post de uma série sobre os padrões, antipadrões e pitfalls de arquitetura que esses autores catalogam, de ACID vs. BASE até CQRS, Event Sourcing e BFF.
+{{< callout type="info" >}}
+Este post faz parte da série sobre padrões, antipadrões e pitfalls de arquitetura de software. [Veja todos os posts da série](/tags/serie-arquitetura/).
+{{< /callout >}}
+
+Comecei a ler o *Fundamentos da Arquitetura de Software*, do Mark Richards e do Neal Ford, e decidi estudar em público. A série que começa aqui segue o catálogo do livro mais recente dos mesmos autores, *Software Architecture Patterns, Antipatterns, and Pitfalls* (escrito com o Raju Gandhi), que organiza esses conceitos um a um: de ACID vs. BASE até CQRS, Event Sourcing e BFF. Este é o primeiro post.
 
 Antes de falar de qualquer um deles, preciso acertar o vocabulário. No dia a dia, "antipadrão" virou sinônimo de "coisa ruim", e "pitfall" quase ninguém usa. Só que as três palavras dizem coisas bem diferentes: **se a decisão fazia sentido**, **quando o problema aparece** e **se existe volta**.
 
@@ -51,7 +56,7 @@ Para exibir a cotação num dashboard, é uma ótima troca. Para calcular o valo
 
 ## Antipadrão: o caminho florido que termina mal
 
-O termo vem do Andrew Koenig, em 1995. A definição dele, que o Fundamentos usa, é: algo que **parece uma boa ideia quando você começa, mas te leva a problemas**. O Martin Fowler tem uma imagem ótima para isso: um caminho de jardim cheio de flores que termina numa masmorra cheia de dragões.
+O termo vem do Andrew Koenig, em 1995. A definição dele, que os autores retomam no *Building Evolutionary Architectures*, é: algo que **parece uma boa ideia quando você começa, mas te leva a problemas**. O Martin Fowler tem uma imagem ótima para isso: um caminho de jardim cheio de flores que termina numa masmorra cheia de dragões.
 
 Repare no que essa definição exige. Um antipadrão não é só "uma coisa ruim". Ele tem duas partes:
 
@@ -67,33 +72,11 @@ Duas outras características ajudam a reconhecê-lo:
 
 ### Exemplo: Architecture Sinkhole (o "ralo")
 
-Imagine um app Rails organizado em camadas, com a regra de que toda requisição passa por controller, service e repository:
-
-```ruby
-class OrdersController < ApplicationController
-  def show
-    @order = OrderService.new.find(params[:id])
-  end
-end
-
-class OrderService
-  def find(id)
-    OrderRepository.new.find(id)
-  end
-end
-
-class OrderRepository
-  def find(id)
-    Order.find(id)
-  end
-end
-```
-
-O service e o repository não fazem nada: só repassam a chamada. A requisição "escorre" pelas camadas sem que nenhuma lógica aconteça. Esse é o Architecture Sinkhole.
+Imagine um app Rails em que toda requisição é obrigada a passar por controller, service e repository, mesmo quando o service e o repository só repassam a chamada para o model. A requisição "escorre" pelas camadas sem que nenhuma lógica aconteça.
 
 Separar em camadas foi uma boa ideia: isola a regra de negócio e facilita os testes. E algumas requisições de puro repasse são normais; toda arquitetura em camadas tem. O problema é a dose. Quando a maior parte das requisições só atravessa as camadas, você paga o custo delas (mais arquivos, mais indireção, mais tempo para entender o fluxo) sem receber o benefício. E existe saída: deixar as leituras simples irem direto ao model e reservar o service para onde há regra de verdade.
 
-Esse antipadrão é o tema do quarto post da série.
+O Sinkhole tem um post só dele mais adiante na série, com código e com a regra que ajuda a medir a dose.
 
 ## Pitfall: nunca foi uma boa ideia
 
@@ -126,15 +109,15 @@ Guardar valor monetário em `Float` parece funcionar nos primeiros testes, mas n
 |---|---|---|---|
 | **Fazia sentido na origem?** | Sim, no contexto certo | Sim, parecia boa ideia | Não, nunca fez |
 | **Quando o problema aparece** | Quando o contexto muda | Tarde, em retrospectiva | Cedo |
-| **É questão de dose?** | — | Sim: um pouco pode ser aceitável | Não |
-| **Tem volta?** | — | Sim, com esforço | Muitas vezes, não |
+| **É questão de dose?** | Também: aplicado demais, vira antipadrão | Sim: um pouco pode ser aceitável | Não |
+| **Tem volta?** | Não precisa: é a escolha certa no contexto | Sim, com esforço | Muitas vezes, não |
 | **Exemplo** | Cache Aside | Architecture Sinkhole | Microservice All the Things |
 
 ## A mesma decisão, três rótulos
 
 A parte que mais me ajudou a entender: o rótulo não é da tecnologia, é **da decisão dentro de um contexto**.
 
-O exemplo dos autores é o Architecture by Implication: sair codando sem pensar em arquitetura. Um técnico de futebol infantil monta um site simples de inscrições com um gerador de scaffold. Para esse problema, não precisa de arquitetura, e a decisão é razoável. O site funciona tão bem que outros times passam a usá-lo, depois a federação estadual, depois uma associação nacional. Agora há milhares de usuários e requisitos de escala, tempo de resposta e disponibilidade que antes não existiam. O código continua o mesmo; o contexto mudou, e a decisão original virou antipadrão.
+O exemplo dos autores é o Architecture by Implication: sair codando sem pensar em arquitetura. Um técnico de futebol infantil monta um site simples de inscrições com um gerador de scaffold. Para esse problema, não precisa de arquitetura, e a decisão é razoável. O site funciona tão bem que outros times passam a usá-lo, depois a federação estadual, depois uma associação nacional. Agora há milhares de usuários e requisitos de escala, tempo de resposta e disponibilidade que antes não existiam. O código continua o mesmo; o contexto mudou, e a decisão original virou antipadrão. (O Architecture by Implication também tem post próprio na série.)
 
 No mundo Rails, dá para ver os três rótulos numa mesma decisão:
 

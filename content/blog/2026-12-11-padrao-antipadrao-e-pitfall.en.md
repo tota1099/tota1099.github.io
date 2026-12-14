@@ -6,6 +6,7 @@ description: "Three words every senior dev uses and few tell apart: pattern, ant
 categories:
   - Architecture
 tags:
+  - architecture-series
   - software-architecture
   - patterns
   - antipatterns
@@ -13,7 +14,11 @@ tags:
   - ruby-on-rails
 ---
 
-I started reading *Fundamentals of Software Architecture*, by Mark Richards and Neal Ford, and decided to study in public. This is the first post in a series about the architecture patterns, antipatterns and pitfalls these authors catalog, from ACID vs. BASE all the way to CQRS, Event Sourcing and BFF.
+{{< callout type="info" >}}
+This post is part of a series on software architecture patterns, antipatterns, and pitfalls. [See all posts in the series](/en/tags/architecture-series/).
+{{< /callout >}}
+
+I started reading *Fundamentals of Software Architecture*, by Mark Richards and Neal Ford, and decided to study in public. The series that starts here follows the catalog in the same authors' latest book, *Software Architecture Patterns, Antipatterns, and Pitfalls* (written with Raju Gandhi), which covers these concepts one by one: from ACID vs. BASE all the way to CQRS, Event Sourcing and BFF. This is the first post.
 
 Before talking about any of them, I need to get the vocabulary right. In everyday conversation, "antipattern" has become a synonym for "bad thing", and almost nobody says "pitfall". But the three words say very different things: **whether the decision made sense**, **when the problem shows up**, and **whether there is a way back**.
 
@@ -51,7 +56,7 @@ To show the rate on a dashboard, it's a great trade-off. To calculate the amount
 
 ## Antipattern: the flowery path that ends badly
 
-The term comes from Andrew Koenig, in 1995. His definition, which Fundamentals uses, is: something that **seems like a good idea when you begin, but leads you into trouble**. Martin Fowler has a great image for it: a garden path lined with flowers that ends in a dungeon full of dragons.
+The term comes from Andrew Koenig, in 1995. His definition, which the authors revisit in *Building Evolutionary Architectures*, is: something that **seems like a good idea when you begin, but leads you into trouble**. Martin Fowler has a great image for it: a garden path lined with flowers that ends in a dungeon full of dragons.
 
 Notice what this definition requires. An antipattern isn't just "a bad thing". It has two parts:
 
@@ -67,33 +72,11 @@ Two more traits help you recognize one:
 
 ### Example: Architecture Sinkhole
 
-Picture a Rails app organized in layers, with the rule that every request goes through a controller, a service and a repository:
-
-```ruby
-class OrdersController < ApplicationController
-  def show
-    @order = OrderService.new.find(params[:id])
-  end
-end
-
-class OrderService
-  def find(id)
-    OrderRepository.new.find(id)
-  end
-end
-
-class OrderRepository
-  def find(id)
-    Order.find(id)
-  end
-end
-```
-
-The service and the repository do nothing: they just pass the call along. The request "drains" through the layers without any logic happening. That's the Architecture Sinkhole.
+Picture a Rails app where every request must go through a controller, a service and a repository, even when the service and the repository just pass the call along to the model. The request "drains" through the layers without any logic happening.
 
 Splitting into layers was a good idea: it isolates business rules and makes testing easier. And some pass-through requests are normal; every layered architecture has them. The problem is the dose. When most requests just cross the layers, you pay their cost (more files, more indirection, more time to understand the flow) without getting the benefit. And there is a way out: let simple reads go straight to the model and keep the service for where there are real rules.
 
-This antipattern is the subject of the fourth post in the series.
+The Sinkhole gets its own post later in the series, with code and with the rule that helps measure the dose.
 
 ## Pitfall: it was never a good idea
 
@@ -126,15 +109,15 @@ Storing monetary values as `Float` seems to work in the first tests, but it was 
 |---|---|---|---|
 | **Did it make sense originally?** | Yes, in the right context | Yes, it looked like a good idea | No, never |
 | **When the problem shows up** | When the context changes | Late, in hindsight | Early |
-| **Is it a matter of dose?** | — | Yes: a little may be fine | No |
-| **Is there a way back?** | — | Yes, with effort | Often not |
+| **Is it a matter of dose?** | Also: overused, it becomes an antipattern | Yes: a little may be fine | No |
+| **Is there a way back?** | Not needed: it's the right choice in context | Yes, with effort | Often not |
 | **Example** | Cache Aside | Architecture Sinkhole | Microservice All the Things |
 
 ## Same decision, three labels
 
 The part that helped me most: the label doesn't belong to the technology, it belongs to **the decision within a context**.
 
-The authors' example is Architecture by Implication: starting to code without thinking about architecture. A kids' soccer coach builds a simple registration site with a scaffolding generator. For that problem, no architecture is needed, and the decision is reasonable. The site works so well that other teams start using it, then the state federation, then a national association. Now there are thousands of users and requirements for scale, responsiveness and availability that didn't exist before. The code is the same; the context changed, and the original decision became an antipattern.
+The authors' example is Architecture by Implication: starting to code without thinking about architecture. A kids' soccer coach builds a simple registration site with a scaffolding generator. For that problem, no architecture is needed, and the decision is reasonable. The site works so well that other teams start using it, then the state federation, then a national association. Now there are thousands of users and requirements for scale, responsiveness and availability that didn't exist before. The code is the same; the context changed, and the original decision became an antipattern. (Architecture by Implication also gets its own post in the series.)
 
 In the Rails world, you can see all three labels on a single decision:
 
