@@ -6,6 +6,7 @@ description: "Três conceitos que contam uma história só: até onde vai uma tr
 categories:
   - Arquitetura
 tags:
+  - serie-arquitetura
   - arquitetura-de-software
   - acid
   - base
@@ -14,6 +15,10 @@ tags:
   - mensageria
   - ruby-on-rails
 ---
+
+{{< callout type="info" >}}
+Este post faz parte da série sobre padrões, antipadrões e pitfalls de arquitetura de software. [Veja todos os posts da série](/tags/serie-arquitetura/).
+{{< /callout >}}
 
 No [post anterior](/2026/12/11/padrao-antipadrao-e-pitfall/) acertei o vocabulário: padrão, antipadrão e pitfall. Antes de entrar nos padrões em si, faltam três conceitos que vão aparecer em praticamente todos eles: **ACID vs. BASE**, **architecture quantum** e **eventos vs. mensagens**.
 
@@ -102,6 +107,8 @@ Fica mais claro com exemplos:
 - **Serviços com bancos próprios, conversando por eventos assíncronos**, formam vários quanta: cada serviço é um quantum separado.
 - **Dois serviços com bancos próprios, em que um chama o outro por HTTP síncrono** a cada requisição, se comportam como um quantum só durante essa chamada. Se o serviço de pagamento cair, o checkout cai junto.
 
+![Três cenários: um monólito com um banco (um quantum), dois serviços com banco compartilhado (ainda um quantum) e checkout e pagamentos com bancos próprios ligados por eventos via broker (dois quanta)](/media/diagramas/quanta-pt.svg)
+
 ### Por que isso importa
 
 Porque as características de arquitetura (escalabilidade, disponibilidade, desempenho) valem **por quantum**. Se o checkout precisa aguentar a Black Friday e o relatório financeiro não, mas os dois estão no mesmo quantum, você escala os dois juntos e paga por isso. Quando cada um é um quantum separado, cada parte pode ter as características de que precisa.
@@ -141,6 +148,10 @@ end
 
 Num sistema distribuído de verdade, o evento iria para um tópico no Kafka ou no SNS, mas a relação entre quem publica e quem escuta é a mesma. Amanhã, se o antifraude também quiser saber de pagamentos autorizados, ele se inscreve, e o código que publica o evento não muda.
 
+![Mensagem: o checkout envia CobrarPagamento para uma fila lida pelo serviço de pagamentos. Evento: pagamentos publica PagamentoAutorizado num tópico ouvido por nota fiscal, e-mail e antifraude](/media/diagramas/eventos-mensagens-pt.svg)
+
+Na fila, a mensagem tem um destinatário certo. No tópico, o evento chega a quem tiver se inscrito.
+
 | | Mensagem | Evento |
 |---|---|---|
 | **Significa** | "Faça isto" | "Isto aconteceu" |
@@ -158,6 +169,24 @@ Um detalhe técnico: os dois viajam pelo broker do mesmo jeito, como um pacote d
 
 Um erro comum é o comando disfarçado de evento: publicar `PagamentoPrecisaSerCapturado` num tópico, esperando que um serviço específico reaja. Se você precisa que alguém específico faça algo, é uma mensagem; chame-a pelo nome.
 
+### Como garantir que o evento sai: o outbox
+
+Uma pergunta aparece logo: se o pedido é gravado no banco e o evento vai para o broker, o que acontece se o processo cair entre um passo e outro? Você fica com um pedido pago sem evento publicado, ou com um evento publicado de algo que sofreu rollback. É o problema da escrita dupla: banco e broker não participam da mesma transação.
+
+A solução mais usada é o padrão **outbox**. O evento é gravado numa tabela do **mesmo banco**, dentro da **mesma transação**, e um processo separado publica essa tabela no broker depois:
+
+```ruby
+ActiveRecord::Base.transaction do
+  order.update!(status: "paid")
+  OutboxEvent.create!(name: "payment.authorized", payload: { order_id: order.id })
+end
+# depois, um worker lê a tabela outbox e publica cada evento no broker
+```
+
+Repare que ele junta os dois mundos deste post: a gravação local é ACID (o pedido e o evento são gravados juntos, ou nenhum dos dois é), e a propagação é BASE (o evento chega aos outros serviços em algum momento). O preço é que o worker pode publicar o mesmo evento duas vezes, se cair logo depois de enviar. Por isso, quem consome precisa ser **idempotente**: processar o mesmo `payment.authorized` duas vezes não pode gerar duas baixas de estoque.
+
+Uma dica para quem usa Rails: se a sua fila de jobs vive no mesmo banco da aplicação (o GoodJob, ou o Solid Queue configurado no banco principal), enfileirar um job dentro da transação já funciona como um outbox. Com o Sidekiq, que usa o Redis, essa garantia não existe.
+
 ## Juntando tudo
 
 - O **quantum** define até onde vai uma transação ACID.
@@ -165,7 +194,7 @@ Um erro comum é o comando disfarçado de evento: publicar `PagamentoPrecisaSerC
 - **Entre** um quantum e outro, a consistência é eventual (BASE).
 - Quanta diferentes conversam de forma assíncrona, por **mensagens** ("faça isto") ou **eventos** ("isto aconteceu"), e essa escolha define o quanto eles ficam acoplados.
 
-Quase todos os padrões das próximas semanas são variações dessas escolhas: orquestração vs. coreografia, compensating updates, contratos de eventos, CQRS e Event Sourcing.
+Quase todos os padrões das próximas semanas são variações dessas escolhas, e o outbox é só o primeiro deles: orquestração vs. coreografia, compensating updates, contratos de eventos, CQRS e Event Sourcing.
 
 ## Próximo post
 
