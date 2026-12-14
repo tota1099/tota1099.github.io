@@ -8,6 +8,18 @@ Feito com [Hugo](https://gohugo.io/) e o tema [Hextra](https://imfing.github.io/
 
 ## Rodando localmente
 
+### Com Docker (Windows, Mac ou Linux)
+
+Requisito: [Docker Desktop](https://www.docker.com/products/docker-desktop/) ou Docker Engine.
+
+```bash
+docker compose up        # http://localhost:1313, inclui rascunhos e posts agendados
+```
+
+Usa a mesma versão do Hugo do CI (ver `Dockerfile`). Pare com `Ctrl+C`. Se mudar a versão do Hugo, rode `docker compose up --build`.
+
+### Sem Docker
+
 Requisitos: [Hugo extended](https://gohugo.io/installation/) 0.166+ e [Go](https://go.dev/dl/) (o tema é baixado como módulo Go).
 
 ```bash
@@ -15,6 +27,18 @@ hugo server            # http://localhost:1313, recarrega ao salvar
 hugo server -D         # inclui rascunhos (draft: true)
 hugo --gc --minify     # build de produção em public/
 ```
+
+## Diagramas
+
+Os diagramas dos posts são imagens SVG em `static/media/diagramas/<nome>.svg`, usadas no post como `![descrição do diagrama](/media/diagramas/<nome>.svg)`. O código [Mermaid](https://mermaid.js.org/) de cada um fica versionado em `diagramas/<nome>.mmd`.
+
+Para criar ou editar um diagrama:
+
+1. Edite (ou crie) `diagramas/<nome>.mmd`.
+2. Gere o SVG de um destes jeitos:
+   - **No navegador:** cole o código no [Mermaid Live Editor](https://mermaid.live/) e exporte como SVG para `static/media/diagramas/<nome>.svg`.
+   - **Com Docker:** `docker run --rm -v "${PWD}:/data" --entrypoint sh minlag/mermaid-cli:11.17.1 scripts/diagramas.sh` gera todos os SVGs de uma vez. A imagem é grande (cerca de 1 GB); depois de usar, dá para apagá-la com `docker image rm minlag/mermaid-cli:11.17.1`.
+3. Faça commit do `.mmd` e do `.svg` juntos.
 
 ## Deploy
 
