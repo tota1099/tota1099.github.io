@@ -1,0 +1,11 @@
+flowchart LR
+  subgraph F["Closed layers"]
+    direction TB
+    C1["Controller"] --> S1["Service"] --> R1["Repository"] --> D1[("Database")]
+  end
+  subgraph A["Open service layer"]
+    direction TB
+    C2["Controller"] --> S2["Service"] --> M2["Model"] --> D2[("Database")]
+    C2 -.->|"simple read"| M2
+  end
+  F ~~~ A
