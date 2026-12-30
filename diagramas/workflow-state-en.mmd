@@ -1,0 +1,10 @@
+%%{init: {"flowchart": {"nodeSpacing": 170, "rankSpacing": 80, "htmlLabels": false}}}%%
+flowchart TB
+  P["Payments<br/>keeps the refund state"] -->|"payment.refunded"| N["Invoices"]
+  P -->|"payment.refunded"| E["ERP"]
+  E -.->|"receivable.updated"| P
+  N -.->|"invoice.settled"| P
+  N ==>|"refund.step_failed"| W["Workflow processor"]
+  W -->|"repairs and resubmits"| N
+  W -->|"cannot repair it"| H(["Person"])
+  H -->|"decides and resubmits"| N
