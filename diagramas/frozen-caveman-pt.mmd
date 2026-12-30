@@ -1,0 +1,12 @@
+flowchart TD
+  M["'E se acontecer de novo?'"] --> C["Qual foi a causa<br/>daquela vez?"]
+  C --> Q{"A causa existe<br/>neste sistema?"}
+  Q -->|Não| R["Registrar e seguir"]
+  Q -->|Sim| P{"Probabilidade e impacto<br/>justificam agir?"}
+  Q -->|Não sei| T["Medir ou testar"]
+  T --> Q
+  P -->|Não| A["Aceitar e monitorar"]
+  P -->|Sim| X["Menor mudança que<br/>trata a causa"]
+  R --> D["ADR: decisão, evidência<br/>e quando revisar"]
+  A --> D
+  X --> D
