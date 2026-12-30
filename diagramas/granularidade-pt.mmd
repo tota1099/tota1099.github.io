@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph A["1. Monólito"]
+    direction TB
+    M["Plataforma de pagamentos"] --> DB1[("Um banco")]
+  end
+  subgraph B["2. Três serviços"]
+    direction TB
+    C2["Cobranças"] -->|HTTP| T2["Tarifas"]
+    C2 -->|HTTP| E2["Extrato"]
+    C2 --> DBC[("Banco")]
+    T2 --> DBT[("Banco")]
+    E2 --> DBE[("Banco")]
+  end
+  subgraph C["3. Grãos de areia"]
+    direction TB
+    O3["Confirmação"] -->|HTTP| I3["Identificação"]
+    O3 -->|HTTP| T3["Tarifas"]
+    O3 -->|HTTP| C3["Cobranças"]
+    O3 -->|HTTP| E3["Extrato"]
+    O3 -->|HTTP| R3["Comprovantes"]
+  end
+  A ~~~ B ~~~ C
