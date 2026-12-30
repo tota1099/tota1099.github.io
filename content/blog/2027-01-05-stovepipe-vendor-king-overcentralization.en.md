@@ -55,6 +55,21 @@ In a Rails ecosystem that grew without revisiting its architecture, it's common 
 
 Each piece has its own way of handling errors, authentication, logs, and deploys. To understand the flow of a payment, you have to visit five places.
 
+Here's the webhook app from the inside:
+
+```ruby
+# Separate Sinatra app with direct access to the monolith's database
+post "/webhooks/psp" do
+  event = JSON.parse(request.body.read)
+  DB[:orders]
+    .where(payment_reference: event["charge_id"])
+    .update(payment_status: "paid")
+  200
+end
+```
+
+It's only a few lines, and it works. But the order became "paid" without going through the `Order` model: no validation ran, stock wasn't updated, and the confirmation email never went out. And if someone renames the `payment_status` column in the monolith, every monolith test still passes while payments stop being confirmed in production. The coupling exists; it just isn't written down anywhere.
+
 The enterprise version is typical of companies that grow through acquisitions: each acquired company brings its systems, and integration happens point to point, as needed. Within a few years, there are three customer registries, two billing engines, and a web of integrations nobody can draw in full.
 
 ### How it relates to previous posts
@@ -69,6 +84,31 @@ The question the authors use for this antipattern is: **how do you iterate on an
 - **Standardize the connections.** If the parts are going to talk, do it in a known way: events on a broker, APIs with contracts, not each one writing into the other's database.
 - **In existing systems, consolidate gradually.** Pick the flow that hurts most (payments, for example), design how it should be, and migrate that flow's pieces. Everything else keeps working in the meantime.
 - **In new systems, test the architecture against change.** One idea the authors bring in is Barry O'Reilly's *residuality theory*: instead of trying to predict every requirement, you put an initial design through a series of "stressors" (volume doubles, a vendor goes down, a regulation changes) and see what has to change for it to survive. What's left after that exercise is an architecture better prepared to grow without bolt-ons.
+
+In the webhook app, standardizing the connection means replacing database access with a contract. The app stays separate, but it only receives, validates, and forwards. The monolith decides what happens to the order:
+
+```ruby
+# The webhook app checks the signature and forwards
+post "/webhooks/psp" do
+  payload = request.body.read
+  halt 401 unless valid_signature?(payload, request.env["HTTP_X_ACME_SIGNATURE"])
+
+  event = JSON.parse(payload)
+  OrdersApi.confirm_payment(reference: event["charge_id"], event_id: event["id"])
+  200
+end
+
+# In the monolith: the rule stays with the owner of the order
+class Internal::PaymentConfirmationsController < Internal::BaseController
+  def create
+    order = Order.find_by!(payment_reference: params[:reference])
+    order.confirm_payment!(event_id: params[:event_id])
+    head :ok
+  end
+end
+```
+
+The `event_id` makes it possible to ignore duplicates, since PSPs commonly resend the same webhook. The price of the change is a runtime dependency: if the monolith is down, the confirmation fails and you depend on the PSP resending it. If that's not acceptable, put a queue between the two.
 
 ## Vendor King
 
@@ -139,7 +179,9 @@ module Payments
 end
 ```
 
-This translation layer is what Domain-Driven Design calls an *anticorruption layer*: it keeps the vendor's concepts from contaminating your domain. With it, a second PSP is a new `Gateway` class, not a rewrite.
+This translation layer is what Domain-Driven Design calls an *anticorruption layer*: it keeps the vendor's concepts from contaminating your domain. With it, the code change for a second PSP is concentrated in a new `Gateway` class instead of cutting across the system.
+
+It doesn't remove the whole cost of switching, though. Saved cards, for example, are usually tokens that are only valid at the PSP that issued them, and taking them elsewhere requires a migration negotiated between the two vendors. The layer isolates the **code**; the **data** held by the vendor needs its own exit plan, ideally discussed before signing the contract.
 
 Other practices help:
 
@@ -215,7 +257,7 @@ Notice also that Vendor King and Overcentralization are relatives: in both, one 
 
 ## Next post
 
-That wraps up the lack-of-architecture antipatterns. The next post opens the granularity section, with three pitfalls about service size: **Microservice All the Things**, **Grains of Sand**, and **Swarm of Gnats**.
+That wraps up the lack-of-architecture antipatterns. The next post opens the granularity section, with three problems of size: splitting into services for no reason (**Microservice All the Things**), splitting too much (**Grains of Sand**), and firing too many events (**Swarm of Gnats**).
 
 ## References
 

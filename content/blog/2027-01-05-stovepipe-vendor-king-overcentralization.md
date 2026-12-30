@@ -55,6 +55,21 @@ Num ecossistema Rails que cresceu sem revisitar a arquitetura, é comum encontra
 
 Cada peça tem seu próprio jeito de lidar com erros, autenticação, logs e deploy. Para entender o fluxo de um pagamento, é preciso visitar cinco lugares.
 
+Veja o app de webhooks por dentro:
+
+```ruby
+# App Sinatra separado, com acesso direto ao banco do monólito
+post "/webhooks/psp" do
+  event = JSON.parse(request.body.read)
+  DB[:orders]
+    .where(payment_reference: event["charge_id"])
+    .update(payment_status: "paid")
+  200
+end
+```
+
+São poucas linhas, e funcionam. Mas o pedido virou "pago" sem passar pelo model `Order`: nenhuma validação rodou, o estoque não foi baixado e o e-mail de confirmação não saiu. E, se alguém renomear a coluna `payment_status` no monólito, todos os testes do monólito continuam passando e os pagamentos param de ser confirmados em produção. O acoplamento existe, só não está escrito em lugar nenhum.
+
 A versão empresarial é típica de empresas que crescem por aquisições: cada empresa comprada traz seus sistemas, e a integração acontece ponto a ponto, conforme a necessidade. Em poucos anos, há três cadastros de clientes, dois motores de cobrança e uma malha de integrações que ninguém consegue desenhar inteira.
 
 ### A relação com os posts anteriores
@@ -69,6 +84,31 @@ A pergunta que os autores usam para esse antipadrão é: **como iterar sobre uma
 - **Padronize as conexões.** Se as partes vão conversar, que seja de um jeito conhecido: eventos num broker, APIs com contrato, e não cada uma escrevendo no banco da outra.
 - **Em sistemas que já existem, consolide aos poucos.** Escolha o fluxo que mais dói (o pagamento, por exemplo), desenhe como ele deveria ser e migre as peças daquele fluxo. O resto continua funcionando enquanto isso.
 - **Em sistemas novos, teste a arquitetura contra mudanças.** Uma ideia que os autores trazem é a *residuality theory*, do Barry O'Reilly: em vez de tentar prever todos os requisitos, você submete um desenho inicial a uma série de "estressores" (o volume dobra, um fornecedor sai do ar, uma regulação muda) e vê o que precisa mudar para ele sobreviver. O que sobra depois desse exercício é uma arquitetura mais preparada para crescer sem puxadinhos.
+
+No app de webhooks, padronizar a conexão significa trocar o acesso ao banco por um contrato. O app continua separado, mas só recebe, valida e repassa. Quem decide o que acontece com o pedido é o monólito:
+
+```ruby
+# O app de webhooks verifica a assinatura e repassa
+post "/webhooks/psp" do
+  payload = request.body.read
+  halt 401 unless valid_signature?(payload, request.env["HTTP_X_ACME_SIGNATURE"])
+
+  event = JSON.parse(payload)
+  OrdersApi.confirm_payment(reference: event["charge_id"], event_id: event["id"])
+  200
+end
+
+# No monólito: a regra fica em quem é dono do pedido
+class Internal::PaymentConfirmationsController < Internal::BaseController
+  def create
+    order = Order.find_by!(payment_reference: params[:reference])
+    order.confirm_payment!(event_id: params[:event_id])
+    head :ok
+  end
+end
+```
+
+O `event_id` permite ignorar repetições, já que é comum o PSP reenviar o mesmo webhook. O preço da mudança é a dependência em tempo de execução: se o monólito estiver fora do ar, a confirmação falha e você depende do reenvio do PSP. Se isso não for aceitável, coloque uma fila entre os dois.
 
 ## Vendor King
 
@@ -139,7 +179,9 @@ module Payments
 end
 ```
 
-Essa camada de tradução é o que o Domain-Driven Design chama de *anticorruption layer*: ela impede que os conceitos do fornecedor contaminem o seu domínio. Com ela, um segundo PSP é uma nova classe `Gateway`, e não uma reescrita.
+Essa camada de tradução é o que o Domain-Driven Design chama de *anticorruption layer*: ela impede que os conceitos do fornecedor contaminem o seu domínio. Com ela, a mudança no código para ter um segundo PSP se concentra numa nova classe `Gateway`, em vez de atravessar o sistema.
+
+Mas ela não elimina todo o custo da troca. Os cartões salvos, por exemplo, costumam ser tokens que só valem no PSP que os emitiu, e levá-los para outro exige uma migração negociada entre os dois fornecedores. A camada isola o **código**; os **dados** que ficam com o fornecedor precisam de um plano de saída próprio, de preferência discutido antes de assinar o contrato.
 
 Outras práticas ajudam:
 
@@ -215,7 +257,7 @@ Repare também que o Vendor King e o Overcentralization são parentes: nos dois,
 
 ## Próximo post
 
-Com isso, fechamos os antipadrões de falta de arquitetura. O próximo post abre a parte de granularidade, com três pitfalls sobre o tamanho dos serviços: **Microservice All the Things**, **Grains of Sand** e **Swarm of Gnats**.
+Com isso, fechamos os antipadrões de falta de arquitetura. O próximo post abre a parte de granularidade, com três problemas de tamanho: dividir em serviços sem motivo (**Microservice All the Things**), dividir demais (**Grains of Sand**) e disparar eventos demais (**Swarm of Gnats**).
 
 ## Referências
 
