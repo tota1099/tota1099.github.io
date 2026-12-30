@@ -1,0 +1,19 @@
+flowchart TB
+  subgraph A["Orchestration: Payments commands every step"]
+    direction LR
+    O["Payments<br/>(orchestrator)"]
+    O -->|"1. return the money"| B1["Banking"]
+    O -->|"2. cancel invoice"| N1["Invoices"]
+    O -->|"3. reopen receivable"| E1["ERP"]
+    O -->|"4. notify payer"| T1["Notifications"]
+  end
+  subgraph C["Choreography: each service reacts to events"]
+    direction LR
+    P["Payments"] -.->|"refund.requested"| B2["Banking"]
+    B2 -.->|"bank_refund.completed"| P2["Payments"]
+    P2 -.->|"payment.refunded"| T{{"Topic"}}
+    T -.-> N2["Invoices"]
+    T -.-> E2["ERP"]
+    T -.-> T2["Notifications"]
+  end
+  A ~~~ C
