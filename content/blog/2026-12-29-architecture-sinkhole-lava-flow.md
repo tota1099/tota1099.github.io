@@ -168,7 +168,7 @@ class LegacyFeeCalculator
 end
 ```
 
-Se em 30 ou 60 dias nenhum log aparecer, você tem evidência para apagar. Ferramentas como o Coverband, que mede cobertura de código em produção, fazem isso em escala, mostrando quais linhas nunca rodam.
+O tempo de espera depende do ciclo do negócio: 30 ou 60 dias bastam para um fluxo do dia a dia, mas não para um cálculo que só roda no fechamento trimestral ou anual. Se nenhum log aparecer num ciclo completo, você tem evidência para apagar. Ferramentas como o Coverband, que mede cobertura de código em produção, fazem isso em escala, mostrando quais linhas nunca rodam.
 
 2. **Apague com rede de proteção.** Remova num PR pequeno, com testes passando e monitoramento atento no deploy. Código apagado continua no histórico do Git, então dá para voltar se precisar.
 

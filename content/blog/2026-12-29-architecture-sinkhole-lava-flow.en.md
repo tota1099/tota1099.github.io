@@ -168,7 +168,7 @@ class LegacyFeeCalculator
 end
 ```
 
-If no log shows up in 30 or 60 days, you have evidence to delete it. Tools like Coverband, which measures code coverage in production, do this at scale by showing which lines never run.
+How long to wait depends on the business cycle: 30 or 60 days are enough for an everyday flow, but not for a calculation that only runs at quarterly or annual closing. If no log shows up over a full cycle, you have evidence to delete it. Tools like Coverband, which measures code coverage in production, do this at scale by showing which lines never run.
 
 2. **Delete with a safety net.** Remove it in a small PR, with passing tests and close monitoring during the deploy. Deleted code stays in Git history, so you can bring it back if needed.
 
