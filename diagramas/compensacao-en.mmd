@@ -1,0 +1,19 @@
+flowchart LR
+  subgraph A["Before the pivot: can be compensated"]
+    direction LR
+    R["1. Reserve the amount"] --> I["2. Cancel the invoice"]
+  end
+  subgraph P["Pivot"]
+    B["3. Return the money"]
+  end
+  subgraph D["After the pivot: forward only"]
+    direction LR
+    E["4. Update the ERP"] --> N["5. Notify the payer"]
+  end
+  subgraph C["Compensation"]
+    direction RL
+    NI["Issue a new invoice"] --> L["Release the reserve"] --> F["Refund declined"]
+  end
+  I --> B --> E
+  B -.->|"bank declined"| NI
+  I -.->|"invoice declined"| L
