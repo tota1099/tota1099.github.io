@@ -1,0 +1,19 @@
+flowchart LR
+  subgraph A["Antes do pivô: dá para compensar"]
+    direction LR
+    R["1. Reservar o valor"] --> I["2. Cancelar a nota"]
+  end
+  subgraph P["Pivô"]
+    B["3. Devolver o dinheiro"]
+  end
+  subgraph D["Depois do pivô: só para frente"]
+    direction LR
+    E["4. Ajustar o ERP"] --> N["5. Avisar o pagador"]
+  end
+  subgraph C["Compensação"]
+    direction RL
+    NI["Emitir nova nota"] --> L["Liberar a reserva"] --> F["Estorno recusado"]
+  end
+  I --> B --> E
+  B -.->|"banco recusou"| NI
+  I -.->|"nota recusada"| L
